@@ -1,0 +1,79 @@
+---
+import { giscus, giscusReady } from '../site';
+
+interface Props {
+  linkedin?: string;
+}
+
+const { linkedin } = Astro.props;
+const show = giscusReady || import.meta.env.DEV;
+---
+
+{
+  show && (
+    <section class="comments" aria-labelledby="comments-heading">
+      <h2 id="comments-heading">Comments</h2>
+      {giscusReady ? (
+        <>
+          <button
+            class="button"
+            type="button"
+            id="show-comments"
+            data-repo={giscus.repo}
+            data-repo-id={giscus.repoId}
+            data-category={giscus.category}
+            data-category-id={giscus.categoryId}
+          >
+            Show comments
+          </button>
+          <p class="note">Comments load from GitHub when you tap the button. Posting one needs a GitHub account.</p>
+        </>
+      ) : (
+        <p class="todo">Comments aren't set up yet. Fill in the giscus IDs in src/site.ts. This box only shows in dev.</p>
+      )}
+      {linkedin && (
+        <p class="note">
+          This post is also <a href={linkedin}>on LinkedIn</a>, if you'd rather reply there.
+        </p>
+      )}
+      <div class="giscus-slot" id="giscus-slot" />
+    </section>
+  )
+}
+
+<script>
+  const button = document.getElementById('show-comments');
+  const slot = document.getElementById('giscus-slot');
+
+  button?.addEventListener('click', () => {
+    if (!slot) return;
+    const d = button.dataset;
+    const script = document.createElement('script');
+    script.src = 'https://giscus.app/client.js';
+    script.async = true;
+    script.crossOrigin = 'anonymous';
+    const attrs: Record<string, string> = {
+      'data-repo': d.repo ?? '',
+      'data-repo-id': d.repoId ?? '',
+      'data-category': d.category ?? '',
+      'data-category-id': d.categoryId ?? '',
+      'data-mapping': 'pathname',
+      'data-strict': '1',
+      'data-reactions-enabled': '1',
+      'data-emit-metadata': '0',
+      'data-input-position': 'bottom',
+      'data-theme': 'preferred_color_scheme',
+      'data-lang': 'en',
+    };
+    for (const [key, value] of Object.entries(attrs)) script.setAttribute(key, value);
+    slot.append(script);
+    button.setAttribute('disabled', '');
+    button.textContent = 'Loading comments…';
+    script.addEventListener('load', () => button.remove());
+    script.addEventListener('error', () => {
+      button.removeAttribute('disabled');
+      button.textContent = "Comments didn't load. Try again";
+      script.remove();
+    });
+  });
+</script>

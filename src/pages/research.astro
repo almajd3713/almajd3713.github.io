@@ -1,0 +1,83 @@
+---
+import { Image, getImage } from 'astro:assets';
+import Base from '../layouts/Base.astro';
+import { research, me } from '../research';
+import { site } from '../site';
+
+// Full-size copies, opened when an image without its own link is clicked.
+const full = await Promise.all(
+  research.map((r) => (r.image ? getImage({ src: r.image.src, format: 'webp' }) : undefined)),
+);
+---
+
+<Base title="Research" description={`Research by ${site.name}: labs, projects and papers.`}>
+  <h1>Research</h1>
+
+  {
+    research.map((r, i) => (
+      <section class="research">
+        <header>
+          <h2>{r.title}</h2>
+          <p class="meta research-where">
+            <span>{r.where}</span>
+            <span>
+              {r.role}, {r.period}
+            </span>
+          </p>
+        </header>
+        <p>{r.summary}</p>
+        {r.image && (
+          <figure class="research-figure">
+            <a href={r.image.link ?? full[i]?.src}>
+              <Image
+                src={r.image.src}
+                alt={r.image.alt}
+                widths={[640, 1280]}
+                sizes="(min-width: 48rem) 40rem, 100vw"
+                format="webp"
+              />
+            </a>
+            {r.image.caption && <figcaption class="meta">{r.image.caption}</figcaption>}
+          </figure>
+        )}
+        {r.links.length > 0 && (
+          <ul class="links">
+            {r.links.map((l) => (
+              <li>
+                <a href={l.href}>{l.label}</a>
+              </li>
+            ))}
+          </ul>
+        )}
+        {r.papers && r.papers.length > 0 && (
+          <>
+            <h3>Papers</h3>
+            <ol class="papers">
+              {r.papers.map((p) => (
+                <li>
+                  <span class="paper-title">{p.title}</span>
+                  <span class="meta">
+                    {p.authors.map((a, i) => (
+                      <>
+                        {i > 0 && ', '}
+                        {a === me ? <strong>{a}</strong> : a}
+                      </>
+                    ))}
+                    . {p.venue}, {p.year}.
+                  </span>
+                  {p.links.length > 0 && (
+                    <span class="paper-links">
+                      {p.links.map((l) => (
+                        <a href={l.href}>{l.label}</a>
+                      ))}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ol>
+          </>
+        )}
+      </section>
+    ))
+  }
+</Base>

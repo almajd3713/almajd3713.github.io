@@ -1,0 +1,13 @@
+---
+import Base from '../../layouts/Base.astro';
+import PostList from '../../components/PostList.astro';
+import { getPosts, newestFirst } from '../../lib/posts';
+
+const posts = newestFirst(await getPosts());
+---
+
+<Base title="Blog" description="Everything on the blog, newest first.">
+  <h1>Blog</h1>
+  <p class="muted">Follow along on <a href="/rss.xml">RSS</a>.</p>
+  {posts.length > 0 ? <PostList posts={posts} /> : <p class="muted">No posts yet. The first one goes up soon.</p>}
+</Base>

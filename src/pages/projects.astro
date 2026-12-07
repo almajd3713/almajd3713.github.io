@@ -1,0 +1,73 @@
+---
+import { getImage } from 'astro:assets';
+import Base from '../layouts/Base.astro';
+import { projects } from '../projects';
+import { site } from '../site';
+
+const items = await Promise.all(
+  projects.map(async (p) => {
+    const light = await getImage({ src: p.shot.light, width: 1280, format: 'webp' });
+    const dark = p.shot.dark ? await getImage({ src: p.shot.dark, width: 1280, format: 'webp' }) : undefined;
+    const full = await getImage({ src: p.shot.light, format: 'webp' });
+    return { ...p, light, dark, full };
+  }),
+);
+---
+
+<Base title="Projects" description={`Projects by ${site.name}, each with a way to try it.`}>
+  <h1>Projects</h1>
+
+  {
+    items.map((p) => (
+      <section class="project" aria-labelledby={`p-${p.name}`}>
+        <a class="shot" href={p.full.src} aria-label={`Full-size screenshot of ${p.name}`}>
+          <picture>
+            {p.dark && <source media="(prefers-color-scheme: dark)" srcset={p.dark.src} />}
+            <img
+              src={p.light.src}
+              alt={p.shot.alt}
+              width={p.light.attributes.width}
+              height={p.light.attributes.height}
+              loading="lazy"
+              decoding="async"
+            />
+          </picture>
+        </a>
+        <h2 id={`p-${p.name}`}>{p.name}</h2>
+        <p>{p.summary}</p>
+        {p.run && (
+          <>
+            <pre class="command"><code>{p.run.commands.join('\n')}</code></pre>
+            <p class="run-after">
+              <button class="button copy" type="button" data-copy={p.run.commands.join('\n')}>
+                Copy commands
+              </button>
+              {p.run.after && <span class="meta">{p.run.after}</span>}
+            </p>
+          </>
+        )}
+        <ul class="links">
+          {p.links.map((l) => (
+            <li>
+              <a href={l.href}>{l.label}</a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))
+  }
+</Base>
+
+<script>
+  for (const button of document.querySelectorAll<HTMLButtonElement>('button.copy')) {
+    button.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(button.dataset.copy ?? '');
+        button.textContent = 'Copied';
+      } catch {
+        button.textContent = 'Select and copy';
+      }
+      setTimeout(() => (button.textContent = 'Copy commands'), 2000);
+    });
+  }
+</script>

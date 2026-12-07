@@ -1,0 +1,19 @@
+---
+import Base from '../layouts/Base.astro';
+import { site } from '../site';
+import { Content as About } from '../writing/about.md';
+---
+
+<Base title="About" description={`About ${site.name}.`}>
+  <h1>About</h1>
+  <div class="prose">
+    <About />
+  </div>
+
+  <h2>Get in touch</h2>
+  <ul class="links">
+    <li><a href={`mailto:${site.email}`}>{site.email}</a></li>
+    <li><a href={site.linkedin}>LinkedIn</a></li>
+    <li><a href={site.github}>GitHub</a></li>
+  </ul>
+</Base>

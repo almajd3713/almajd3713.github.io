@@ -1,0 +1,167 @@
+---
+// The Bay of Algiers, drawn from real elevation data: 25 m contours on land,
+// engraved-style water lines along the coast, and hill shading lit by where
+// the sun really is over Algiers right now. scripts/make-bay.mjs draws the
+// contours (src/lib/bay.json) and the heightmap the shading is worked out
+// from (public/bay-height.png). Without JavaScript the map shows unshaded.
+import bay from '../lib/bay.json';
+
+// The frame, in map units (one unit is about 61 m).
+const view = `0 100 ${bay.w} 280`;
+
+const labels = [
+  { x: bay.peak.x, y: bay.peak.y, text: 'Bouzaréah', kind: 'peak' },
+  { x: 365, y: 218, text: 'Algiers', kind: 'town' },
+  { x: 505, y: 200, text: 'Bay of Algiers', kind: 'water' },
+];
+---
+
+<div class="bay-wrap">
+  <svg
+    class="bay"
+    viewBox={view}
+    preserveAspectRatio="xMidYMin slice"
+    aria-hidden="true"
+    focusable="false"
+    data-origin={JSON.stringify(bay.origin)}
+  >
+    <image class="relief" x="0" y="0" width={bay.w} height={bay.h} preserveAspectRatio="none"></image>
+    <g class="water">
+      {bay.water.map((c) => <path d={c.d} style={`--i:${c.i}`} />)}
+    </g>
+    <g class="land">
+      {bay.land.map((c) => <path d={c.d} class:list={{ index: c.t % 100 === 0 }} />)}
+    </g>
+    <path class="coast" d={bay.coast} />
+    <g class="labels">
+      {
+        labels.map((l) => (
+          <g class={l.kind} transform={`translate(${l.x} ${l.y})`}>
+            {l.kind === 'peak' && <path class="mark" d="M0 -3.2L2.8 1.6H-2.8Z" />}
+            {l.kind === 'town' && <circle class="mark" r="1.8" />}
+            <text x={l.kind === 'water' ? 0 : 5} y={l.kind === 'peak' ? 1.6 : 1.8}>
+              {l.text}
+            </text>
+          </g>
+        ))
+      }
+    </g>
+  </svg>
+  <p class="readout" aria-hidden="true" hidden></p>
+</div>
+
+<script is:inline>
+  (() => {
+    const svg = document.querySelector('svg.bay');
+    if (!svg) return;
+    const wrap = svg.parentElement;
+    const origin = JSON.parse(svg.dataset.origin);
+
+    // Keep labels the same size on screen whatever the map's scale.
+    const scale = () => svg.style.setProperty('--map-scale', String(svg.getScreenCTM()?.a || 1));
+    scale();
+    addEventListener('resize', scale);
+
+    const LAT = 36.7538, LNG = 3.0588, rad = Math.PI / 180;
+    // Sun position (the formulas SunCalc uses, from Astronomy Answers).
+    function sun(date) {
+      const d = date.valueOf() / 86400000 - 10957.5;
+      const M = rad * (357.5291 + 0.98560028 * d);
+      const C = rad * (1.9148 * Math.sin(M) + 0.02 * Math.sin(2 * M) + 0.0003 * Math.sin(3 * M));
+      const L = M + C + rad * 102.9372 + Math.PI;
+      const e = rad * 23.4397;
+      const dec = Math.asin(Math.sin(e) * Math.sin(L));
+      const ra = Math.atan2(Math.sin(L) * Math.cos(e), Math.cos(L));
+      const H = rad * (280.16 + 360.9856235 * d) + rad * LNG - ra;
+      const phi = rad * LAT;
+      const alt = Math.asin(Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(H));
+      const az = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(phi) - Math.tan(dec) * Math.cos(phi));
+      return { alt, az: az + Math.PI }; // radians, azimuth from north
+    }
+
+    // ?at=2026-11-24T17:30 shows the map at that time in Algiers, for checking.
+    const at = new URLSearchParams(location.search).get('at');
+    const fixed = at ? new Date(at + ':00+01:00') : null;
+    const now = () => (fixed && !isNaN(fixed.valueOf()) ? fixed : new Date());
+
+    let z = null; // heights in metres, once the heightmap has loaded
+    let zw = 0;
+    const img = new Image();
+    img.src = '/bay-height.png';
+    img
+      .decode()
+      .then(() => {
+        const w = img.width, h = img.height;
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        const ctx = c.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(img, 0, 0);
+        const src = ctx.getImageData(0, 0, w, h).data;
+        z = new Float32Array(w * h);
+        zw = w;
+        for (let i = 0; i < w * h; i++) z[i] = src[i * 4] * 2; // 2 m per grey level
+        const cell = 61; // metres per map unit
+        const exaggerate = 2.2;
+        const dark = matchMedia('(prefers-color-scheme: dark)');
+        const relief = svg.querySelector('image.relief');
+
+        function shade() {
+          const s = sun(now());
+          // Before sunrise and after sunset, a soft light from the north-west,
+          // the way maps are usually lit.
+          const day = Math.min(1, Math.max(0, (s.alt / rad + 2) / 6));
+          const az = day > 0 ? s.az : 315 * rad;
+          const alt = day > 0 ? Math.max(s.alt, 6 * rad) : 40 * rad;
+          const power = 0.35 + 0.65 * day;
+          const L = [Math.sin(az) * Math.cos(alt), -Math.cos(az) * Math.cos(alt), Math.sin(alt)];
+          const out = ctx.createImageData(w, h);
+          const o = out.data;
+          const night = dark.matches;
+          for (let y = 1; y < h - 1; y++)
+            for (let x = 1; x < w - 1; x++) {
+              const i = y * w + x;
+              if (z[i] <= 0) continue;
+              const dx = ((z[i + 1] - z[i - 1]) * exaggerate) / (2 * cell);
+              const dy = ((z[i + w] - z[i - w]) * exaggerate) / (2 * cell);
+              const lit = (-dx * L[0] - dy * L[1] + L[2]) / Math.hypot(dx, dy, 1) - L[2];
+              const a = Math.min(1, Math.abs(lit) * 1.6) * power;
+              const k = i * 4;
+              if (lit < 0) {
+                [o[k], o[k + 1], o[k + 2], o[k + 3]] = night ? [0, 6, 14, a * 190] : [23, 40, 66, a * 100];
+              } else {
+                [o[k], o[k + 1], o[k + 2], o[k + 3]] = night ? [255, 230, 190, a * 45] : [255, 250, 235, a * 130];
+              }
+            }
+          ctx.putImageData(out, 0, 0);
+          relief?.setAttribute('href', c.toDataURL());
+        }
+        shade();
+        dark.addEventListener?.('change', shade);
+        if (!fixed) setInterval(shade, 60000);
+      })
+      .catch(() => {});
+
+    // Hovering the map shows where you are on it.
+    const readout = wrap.querySelector('.readout');
+    const pt = svg.createSVGPoint();
+    svg.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse' || !readout) return;
+      pt.x = e.clientX;
+      pt.y = e.clientY;
+      const m = pt.matrixTransform(svg.getScreenCTM().inverse());
+      const tx = origin.x + m.x * origin.unit;
+      const ty = origin.y + m.y * origin.unit;
+      const n = 2 ** origin.z;
+      const lon = (tx / n) * 360 - 180;
+      const lat = Math.atan(Math.sinh(Math.PI * (1 - (2 * ty) / n))) / rad;
+      const height = z ? z[Math.round(m.y) * zw + Math.round(m.x)] : undefined;
+      const where = height === undefined ? '' : height > 0 ? `${Math.round(height)} m` : 'sea';
+      readout.textContent = `${lat.toFixed(3)}° N  ${lon.toFixed(3)}° E${where ? '  ' + where : ''}`;
+      const box = wrap.getBoundingClientRect();
+      readout.style.transform = `translate(${e.clientX - box.left + 14}px, ${e.clientY - box.top + 14}px)`;
+      readout.hidden = false;
+    });
+    svg.addEventListener('pointerleave', () => readout && (readout.hidden = true));
+  })();
+</script>

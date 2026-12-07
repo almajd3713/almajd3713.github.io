@@ -1,0 +1,77 @@
+---
+import '../styles/global.css';
+import { site } from '../site';
+import Bay from '../components/Bay.astro';
+
+interface Props {
+  title?: string;
+  description?: string;
+  article?: boolean;
+}
+
+const { title, description = site.description, article = false } = Astro.props;
+const pageTitle = title ? `${title} | ${site.name}` : site.name;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+const path = Astro.url.pathname;
+const current = (prefix: string) => (path === prefix || path.startsWith(prefix + '/') ? 'page' : undefined);
+const home = Astro.slots.has('hero');
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="alternate" type="application/rss+xml" title={`${site.name}: blog`} href="/rss.xml" />
+    <link rel="sitemap" href="/sitemap-index.xml" />
+    <meta property="og:title" content={title ?? site.name} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:site_name" content={site.name} />
+    <meta property="og:type" content={article ? 'article' : 'website'} />
+    <meta name="twitter:card" content="summary" />
+    <meta name="theme-color" content="#f2f4f3" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0f1923" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="frame">
+      <header class:list={['masthead', { 'masthead-inner': !home }]}>
+        <a class="name" href="/">{site.name}</a>
+        <nav aria-label="Main">
+          <a href="/blog/" aria-current={current('/blog')}>Blog</a>
+          <a href="/research/" aria-current={current('/research')}>Research</a>
+          <a href="/projects/" aria-current={current('/projects')}>Projects</a>
+          <a href="/about/" aria-current={current('/about')}>About</a>
+        </nav>
+      </header>
+      {
+        home && (
+          <div class="hero">
+            <slot name="hero" />
+            <p class="hero-meta">
+              <a href={`mailto:${site.email}`}>Email</a> · <a href={site.linkedin}>LinkedIn</a> ·{' '}
+              <a href={site.github}>GitHub</a>
+            </p>
+          </div>
+        )
+      }
+    </div>
+    {home && <Bay />}
+    <div class="frame">
+      <main>
+        <slot />
+      </main>
+      <footer class="site-footer">
+        <a href={`mailto:${site.email}`}>Email</a>
+        <a href={site.linkedin}>LinkedIn</a>
+        <a href={site.github}>GitHub</a>
+        <a href="/rss.xml">RSS</a>
+        {home && <span class="credit">Map drawn from SRTM elevation data</span>}
+      </footer>
+    </div>
+  </body>
+</html>

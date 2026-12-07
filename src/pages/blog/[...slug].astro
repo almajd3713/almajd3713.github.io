@@ -1,0 +1,62 @@
+---
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import Comments from '../../components/Comments.astro';
+import { getPosts, formatDate, summaryOf, type Post } from '../../lib/posts';
+
+export async function getStaticPaths() {
+  const posts = await getPosts();
+  return posts.map((post, i) => ({
+    params: { slug: post.id },
+    props: { post, older: posts[i - 1], newer: posts[i + 1] },
+  }));
+}
+
+interface Props {
+  post: Post;
+  older?: Post;
+  newer?: Post;
+}
+
+const { post, older, newer } = Astro.props;
+const { Content } = await render(post);
+const { title, date, tags, linkedin, draft } = post.data;
+---
+
+<Base title={title} description={summaryOf(post)} article>
+  <article>
+    <header class="post-head">
+      <span class="num" aria-label={`Post ${post.number}`}>{post.number}</span>
+      <h1>
+        {title}
+        {draft && <span class="draft-mark">draft</span>}
+      </h1>
+      <p class="meta">
+        <time datetime={date.toISOString().slice(0, 10)}>{formatDate(date)}</time>
+        {tags.length > 0 && <span class="tags">. Tagged {tags.join(', ')}</span>}
+      </p>
+    </header>
+    <div class="prose">
+      <Content />
+    </div>
+  </article>
+
+  <Comments linkedin={linkedin} />
+
+  {
+    (older || newer) && (
+      <nav class="post-nav" aria-label="More posts">
+        {older && (
+          <p class="meta">
+            Before this: <a href={`/blog/${older.id}/`}>{older.data.title}</a>
+          </p>
+        )}
+        {newer && (
+          <p class="meta">
+            After this: <a href={`/blog/${newer.id}/`}>{newer.data.title}</a>
+          </p>
+        )}
+      </nav>
+    )
+  }
+</Base>

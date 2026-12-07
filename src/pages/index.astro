@@ -1,0 +1,17 @@
+---
+import Base from '../layouts/Base.astro';
+import PostList from '../components/PostList.astro';
+import { getPosts, newestFirst } from '../lib/posts';
+import { Content as Intro } from '../writing/intro.md';
+
+const posts = newestFirst(await getPosts());
+const latest = posts.slice(0, 5);
+---
+
+<Base>
+  <Intro slot="hero" />
+
+  <h2 class="first">Latest posts</h2>
+  {latest.length > 0 ? <PostList posts={latest} /> : <p class="muted">No posts yet. The first one goes up soon.</p>}
+  {posts.length > latest.length && <p><a href="/blog/">All {posts.length} posts</a></p>}
+</Base>
