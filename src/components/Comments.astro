@@ -7,6 +7,10 @@ interface Props {
 
 const { linkedin } = Astro.props;
 const show = giscusReady || import.meta.env.DEV;
+
+// The comments' look (public/giscus-theme.css). giscus only takes https
+// addresses, so `npm run dev` shows the version that's live, not local edits.
+const theme = new URL('/giscus-theme.css', Astro.site).href;
 ---
 
 {
@@ -23,10 +27,10 @@ const show = giscusReady || import.meta.env.DEV;
             data-repo-id={giscus.repoId}
             data-category={giscus.category}
             data-category-id={giscus.categoryId}
+            data-theme={theme}
           >
             Show comments
           </button>
-          <p class="note">Comments load from GitHub when you tap the button. Posting one needs a GitHub account.</p>
         </>
       ) : (
         <p class="todo">Comments aren't set up yet. Fill in the giscus IDs in src/site.ts. This box only shows in dev.</p>
@@ -62,7 +66,7 @@ const show = giscusReady || import.meta.env.DEV;
       'data-reactions-enabled': '1',
       'data-emit-metadata': '0',
       'data-input-position': 'bottom',
-      'data-theme': 'preferred_color_scheme',
+      'data-theme': d.theme ?? 'preferred_color_scheme',
       'data-lang': 'en',
     };
     for (const [key, value] of Object.entries(attrs)) script.setAttribute(key, value);
