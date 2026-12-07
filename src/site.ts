@@ -14,9 +14,9 @@ export const site = {
 // comments section stays hidden in the built site until then.
 export const giscus = {
   repo: 'almajd3713/almajd3713.github.io',
-  repoId: '',
+  repoId: 'R_kgDOOaOfjw',
   category: 'Announcements',
-  categoryId: '',
+  categoryId: 'DIC_kwDOOaOfj84DM6vn',
 };
 
 export const giscusReady = Boolean(giscus.repoId && giscus.categoryId);
